@@ -132,9 +132,9 @@ strict_data=analysis_rows(corrected,rows,True)
 explore_data=analysis_rows(corrected,rows,False)
 with tabs[2]:
     st.subheader('Eight research questions — saved research synthesis')
-    st.caption('Step 1.7 research snapshot · 52 approved public evidence records · Analyst/AI-assisted draft, pending human review. This snapshot is separate from the current session and does not require an API key or classification run.')
+    st.caption('Step 1.7 research snapshot · 52 approved public evidence records · Revised AI-assisted interpretation review complete; independent human sign-off pending. This snapshot is separate from the current session and does not require an API key or classification run.')
     try:
-        insight_bytes=(ROOT/'data'/'research_question_insights_draft.csv').read_bytes()
+        insight_bytes=(ROOT/'data'/'research_question_insights_reviewed.csv').read_bytes()
         map_bytes=(ROOT/'data'/'question_evidence_map_draft.csv').read_bytes()
         insights=read_csv_text(insight_bytes)
         mappings=read_csv_text(map_bytes)
@@ -155,18 +155,19 @@ with tabs[2]:
         b.metric('Evidence records',len(mapped_ids))
         c.metric('Question-record entries',len(mappings))
         d.metric('Confirmed 90-day outcomes',0)
+        st.caption('AI-assisted interpretation review: '+str(sum(i['human_review_status'].startswith('AI-assisted draft reviewed') for i in insights))+'/8. Independent human sign-off pending. Primary user research and interviews are in progress; results not yet incorporated.')
         st.warning('Draft interpretations, not validated findings. All 52 qualifying repeat outcomes are unknown. Q6 cannot establish cohort differences; Q7 shows directional category examples only. Complaint-heavy public evidence cannot establish prevalence or causality.')
         st.dataframe([{'Question':i['question_id']+' · '+i['research_question'],
                        'Unique records':int(i['mapped_unique_records']),
                        'Mapping entries':int(i['mapping_entries']),
-                       'Human review':i['human_review_status']} for i in insights],
+                       'Review status':i['human_review_status'], 'Primary validation':i.get('primary_research_status','Pending')} for i in insights],
                      hide_index=True,use_container_width=True)
         choice=st.selectbox('Explore a research question',
                             [i['question_id']+' · '+i['research_question'] for i in insights],
                             key='snapshot_question')
         selected=next(i for i in insights if choice.startswith(i['question_id']+' · '))
         detail=[m for m in mappings if m['question_id']==selected['question_id']]
-        st.markdown('**Draft answer**')
+        st.markdown('**Revised research answer (provisional)**')
         st.write(selected['draft_answer'])
         st.markdown('**Evidence limitations**')
         st.write(selected['evidence_limitations'])
@@ -180,7 +181,7 @@ with tabs[2]:
         st.dataframe(shown,hide_index=True,use_container_width=True,
                      column_order=['record_id','mapped_signal','evidence_type','observation_paraphrase','source_url','interpretation_limit','raw_ai_extract','grounding_audit','human_mapping_review','service_category','city_as_recorded','repeat_90d_status'],
                      column_config={'source_url':st.column_config.LinkColumn('Original source')})
-        st.download_button('Download eight draft research answers',insight_bytes,'UrbanCompany_Eight_Research_Question_Insights_Draft.csv','text/csv',key='snapshot_insights_download')
+        st.download_button('Download eight revised research answers',insight_bytes,'UrbanCompany_Eight_Research_Question_Insights_Reviewed.csv','text/csv',key='snapshot_insights_download')
         st.download_button('Download full question evidence map',map_bytes,'UrbanCompany_Question_Evidence_Map_52_Draft.csv','text/csv',key='snapshot_mapping_download')
     except (OSError,ValueError,KeyError) as exc:
         st.error(f'Cannot load the saved research snapshot: {exc}')
