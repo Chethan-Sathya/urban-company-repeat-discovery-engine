@@ -131,7 +131,61 @@ corrected=[{**p,**st.session_state.corrections.get(p['record_id'],{})} for p in 
 strict_data=analysis_rows(corrected,rows,True)
 explore_data=analysis_rows(corrected,rows,False)
 with tabs[2]:
-    st.subheader('Eight assignment research questions')
+    st.subheader('Eight research questions — saved research synthesis')
+    st.caption('Step 1.7 research snapshot · 52 approved public evidence records · Analyst/AI-assisted draft, pending human review. This snapshot is separate from the current session and does not require an API key or classification run.')
+    try:
+        insight_bytes=(ROOT/'data'/'research_question_insights_draft.csv').read_bytes()
+        map_bytes=(ROOT/'data'/'question_evidence_map_draft.csv').read_bytes()
+        insights=read_csv_text(insight_bytes)
+        mappings=read_csv_text(map_bytes)
+        question_ids={f'Q{i}' for i in range(1,9)}
+        mapped_ids={m['record_id'] for m in mappings}
+        if (len(insights)!=8 or {r['question_id'] for r in insights}!=question_ids
+                or len(mappings)!=159 or len(mapped_ids)!=52
+                or any(m['question_id'] not in question_ids for m in mappings)):
+            raise ValueError('Research snapshot record counts or question IDs do not match the saved research manifest.')
+        for item in insights:
+            detail=[m for m in mappings if m['question_id']==item['question_id']]
+            ids={m['record_id'] for m in detail}
+            if (len(detail)!=int(item['mapping_entries']) or len(ids)!=int(item['mapped_unique_records'])
+                    or ids!=set(item['all_mapped_record_ids'].split(';'))):
+                raise ValueError(f"Mapping mismatch for {item['question_id']}")
+        a,b,c,d=st.columns(4)
+        a.metric('Questions mapped',len(insights))
+        b.metric('Evidence records',len(mapped_ids))
+        c.metric('Question-record entries',len(mappings))
+        d.metric('Confirmed 90-day outcomes',0)
+        st.warning('Draft interpretations, not validated findings. All 52 qualifying repeat outcomes are unknown. Q6 cannot establish cohort differences; Q7 shows directional category examples only. Complaint-heavy public evidence cannot establish prevalence or causality.')
+        st.dataframe([{'Question':i['question_id']+' · '+i['research_question'],
+                       'Unique records':int(i['mapped_unique_records']),
+                       'Mapping entries':int(i['mapping_entries']),
+                       'Human review':i['human_review_status']} for i in insights],
+                     hide_index=True,use_container_width=True)
+        choice=st.selectbox('Explore a research question',
+                            [i['question_id']+' · '+i['research_question'] for i in insights],
+                            key='snapshot_question')
+        selected=next(i for i in insights if choice.startswith(i['question_id']+' · '))
+        detail=[m for m in mappings if m['question_id']==selected['question_id']]
+        st.markdown('**Draft answer**')
+        st.write(selected['draft_answer'])
+        st.markdown('**Evidence limitations**')
+        st.write(selected['evidence_limitations'])
+        st.markdown('**Primary research needed**')
+        st.write(selected['primary_research_validation'])
+        st.caption('Evidence IDs: '+selected['all_mapped_record_ids'].replace(';',', '))
+        types=sorted({m['evidence_type'] for m in detail})
+        selected_types=st.multiselect('Filter by evidence type',types,default=types,key='snapshot_evidence_types_'+selected['question_id'])
+        shown=[m for m in detail if m['evidence_type'] in selected_types]
+        st.caption(f"Showing {len(shown)} of {len(detail)} mapping entries. A record may contribute multiple entries. Original AI extracts are preserved; analyst mappings are not new model predictions.")
+        st.dataframe(shown,hide_index=True,use_container_width=True,
+                     column_order=['record_id','mapped_signal','evidence_type','observation_paraphrase','source_url','interpretation_limit','raw_ai_extract','grounding_audit','human_mapping_review','service_category','city_as_recorded','repeat_90d_status'],
+                     column_config={'source_url':st.column_config.LinkColumn('Original source')})
+        st.download_button('Download eight draft research answers',insight_bytes,'UrbanCompany_Eight_Research_Question_Insights_Draft.csv','text/csv',key='snapshot_insights_download')
+        st.download_button('Download full question evidence map',map_bytes,'UrbanCompany_Question_Evidence_Map_52_Draft.csv','text/csv',key='snapshot_mapping_download')
+    except (OSError,ValueError,KeyError) as exc:
+        st.error(f'Cannot load the saved research snapshot: {exc}')
+    st.divider()
+    st.subheader('Raw AI question extracts — current classification session')
     use_provisional=st.checkbox('View exploratory answers (includes pending records)',value=False)
     data=explore_data if use_provisional else strict_data
     st.caption('Answers are candidate extracts from public paraphrases, not verified causal explanations. Q6 cannot compare confirmed 90-day cohorts without primary research. Q7 provides descriptive segment context only.')
